@@ -4,27 +4,10 @@ import pandas as pd
 from datetime import datetime
 from io import BytesIO
 
-# ----------------- Functions -----------------
-
-def geocode_address(address):
-    """Convert address to lat/lon using OpenStreetMap Nominatim API."""
-    url = "https://nominatim.openstreetmap.org/search"
-    params = {"q": address, "format": "json", "limit": 1}
-    r = requests.get(url, params=params, headers={"User-Agent": "solar-app"})
-    r.raise_for_status()
-    results = r.json()
-    if results:
-        return float(results[0]["lat"]), float(results[0]["lon"])
-    else:
-        raise ValueError("Address not found")
-
-def hourly_solar_data_multi_year(address, start_year, end_year,
+def hourly_solar_data_multi_year(lat, lon, start_year, end_year,
                                  system_capacity_kw=1, tilt=35, azimuth=180,
                                  losses=14, api_key="YOUR_API_KEY"):
     """Get hourly solar irradiance for multiple years (using TMY repeated)."""
-    lat, lon = geocode_address(address)
-
-    # Call PVWatts once (TMY data)
     url = "https://developer.nrel.gov/api/pvwatts/v6.json"
     params = {
         "api_key": api_key,
@@ -64,13 +47,13 @@ def hourly_solar_data_multi_year(address, start_year, end_year,
     final_df = pd.concat(all_years, ignore_index=True)
     return final_df
 
+
 # ----------------- Streamlit UI -----------------
 
-st.title("☀️ Solar Irradiance & PV Production Data")
+st.title("☀️ Solar Irradiance & PV Production (Latitude/Longitude Only)")
 
-st.write("Enter an address (or latitude,longitude), select year range and system size to get hourly solar data.")
-
-address = st.text_input("Enter address or coordinates (lat,lon):", "Toronto, ON, Canada")
+lat = st.number_input("Latitude:", value=43.653, format="%.6f")
+lon = st.number_input("Longitude:", value=-79.383, format="%.6f")
 year_range = st.text_input("Enter year range (e.g. 2023-2025):", "2023-2025")
 system_capacity_kw = st.number_input("System capacity (kW):", min_value=1.0, value=100.0, step=10.0)
 
@@ -83,11 +66,11 @@ if st.button("Generate Data"):
         else:
             start_year = end_year = int(year_range)
 
-        df = hourly_solar_data_multi_year(address, start_year, end_year,
+        df = hourly_solar_data_multi_year(lat, lon, start_year, end_year,
                                           system_capacity_kw=system_capacity_kw,
                                           api_key=API_KEY)
 
-        st.success(f"Generated data for {address} ({start_year}-{end_year}), {system_capacity_kw} kW system.")
+        st.success(f"Generated data for {lat:.4f}, {lon:.4f} ({start_year}-{end_year}), {system_capacity_kw} kW system.")
 
         st.subheader("📊 Preview (first 50 rows)")
         st.dataframe(df.head(50))
